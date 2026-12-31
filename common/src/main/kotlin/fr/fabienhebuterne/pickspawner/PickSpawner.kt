@@ -26,10 +26,27 @@ class PickSpawner : JavaPlugin() {
     lateinit var translationConfig: TranslationConfig
     lateinit var migrationPickaxeConfig: MigrationPickaxeConfig
 
-    override fun onEnable() {
-        setupEconomy()
+    private var loaded = false
+
+    /**
+     * Max stack size of spawners must be changed here, not in onEnable : an ItemStack keeps the default components its
+     * item had when it was created. Spawners read by another plugin enabled before this one (filters, shops...) were
+     * never similar to the spawners of players and chests afterwards.
+     */
+    override fun onLoad() {
         loadNms()
         loadConfigs()
+        loaded = true
+    }
+
+    override fun onEnable() {
+        // onLoad failed (unsupported version, unreadable config) : its error is already logged
+        if (!loaded) {
+            server.pluginManager.disablePlugin(this)
+            return
+        }
+
+        setupEconomy()
         val itemInitService = ItemInitService(this)
         loadListeners(itemInitService)
         registerCommands(itemInitService)
@@ -54,7 +71,6 @@ class PickSpawner : JavaPlugin() {
                 else -> {
                     Bukkit.getLogger()
                         .severe("Your server version $minecraftVersion isn't compatible with PickSpawner")
-                    server.pluginManager.disablePlugin(this)
                     throw IllegalStateException("Your server version $minecraftVersion isn't compatible with PickSpawner")
                 }
             }
